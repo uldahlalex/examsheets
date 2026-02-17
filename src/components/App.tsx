@@ -94,7 +94,10 @@ export function Home() {
                                             name: newSheetName.trim(),
                                             rows: [],
                                             assessors: [],
-                                            classes: []
+                                            classes: [],
+                                            blockedDates: [],
+                                            order: 'examName',
+                                            groupBy: ''
                                         }]);
                                         setNewSheetName('');
                                     }
@@ -109,7 +112,10 @@ export function Home() {
                                             name: newSheetName.trim(),
                                             rows: [],
                                             assessors: [],
-                                            classes: []
+                                            classes: [],
+                                            blockedDates: [],
+                                            order: 'examName',
+                                            groupBy: ''
                                         }]);
                                         setNewSheetName('');
                                     }
@@ -119,6 +125,40 @@ export function Home() {
                             </button>
                         </div>
                     </div>
+                </div>
+
+                <div className="flex gap-2 mt-8">
+                    <button
+                        className="btn btn-sm btn-outline"
+                        onClick={() => {
+                            const blob = new Blob([JSON.stringify(sheets, null, 2)], {type: 'application/json'});
+                            const a = document.createElement('a');
+                            a.href = URL.createObjectURL(blob);
+                            a.download = 'examsheets.json';
+                            a.click();
+                        }}
+                    >
+                        Eksportér JSON
+                    </button>
+                    <button
+                        className="btn btn-sm btn-outline"
+                        onClick={() => {
+                            const input = document.createElement('input');
+                            input.type = 'file';
+                            input.accept = '.json';
+                            input.onchange = () => {
+                                const file = input.files?.[0];
+                                if (!file) return;
+                                file.text().then(text => {
+                                    const parsed = JSON.parse(text) as Sheet[];
+                                    setSheets(parsed);
+                                });
+                            };
+                            input.click();
+                        }}
+                    >
+                        Importér JSON
+                    </button>
                 </div>
             </div>
         </div>

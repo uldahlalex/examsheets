@@ -20,7 +20,7 @@ function Attendee(prop: AttendeeProps) {
 }
 
 export function AllAttendees(props: { sheet: string }) {
-    const [, , attendees, setAttendees] = useSheet(props.sheet);
+    const {attendees, setAttendees} = useSheet(props.sheet);
 
     return (
         <div className="space-y-3">

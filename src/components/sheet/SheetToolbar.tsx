@@ -1,6 +1,4 @@
-import {format} from "date-fns";
-import {formatStr} from "../../models/FormatStr.tsx";
-import type {Row} from "../../models/Row.tsx";
+import {columnHeaders, defaultColumnOrder} from "../../models/SheetsAtom.tsx";
 
 interface SheetToolbarProps {
     onAddRow: () => void;
@@ -10,10 +8,21 @@ interface SheetToolbarProps {
     setShowAttendees: (show: boolean) => void;
     showClasses: boolean;
     setShowClasses: (show: boolean) => void;
+    showBlockedDates: boolean;
+    setShowBlockedDates: (show: boolean) => void;
+    showCalendar: boolean;
+    setShowCalendar: (show: boolean) => void;
+    showColumns: boolean;
+    setShowColumns: (show: boolean) => void;
     attendeesCount: number;
     classesCount: number;
+    blockedDatesCount: number;
     order: string;
     setOrder: (order: string) => void;
+    groupBy: string;
+    setGroupBy: (groupBy: string) => void;
+    hiddenColumns: string[];
+    setHiddenColumns: (cols: string[]) => void;
 }
 
 export function SheetToolbar({
@@ -24,10 +33,21 @@ export function SheetToolbar({
     setShowAttendees,
     showClasses,
     setShowClasses,
+    showBlockedDates,
+    setShowBlockedDates,
+    showCalendar,
+    setShowCalendar,
+    showColumns,
+    setShowColumns,
     attendeesCount,
     classesCount,
+    blockedDatesCount,
     order,
-    setOrder
+    setOrder,
+    groupBy,
+    setGroupBy,
+    hiddenColumns,
+    setHiddenColumns
 }: SheetToolbarProps) {
     return (
         <div className="flex flex-wrap gap-2">
@@ -55,6 +75,18 @@ export function SheetToolbar({
             >
                 Klasser ({classesCount})
             </button>
+            <button
+                className="btn btn-sm btn-outline"
+                onClick={() => setShowBlockedDates(!showBlockedDates)}
+            >
+                Ikke tilladte dage ({blockedDatesCount})
+            </button>
+            <button
+                className={`btn btn-sm ${showCalendar ? 'btn-active' : 'btn-outline'}`}
+                onClick={() => setShowCalendar(!showCalendar)}
+            >
+                Kalender
+            </button>
             <select
                 className="select select-bordered select-sm"
                 value={order}
@@ -64,6 +96,43 @@ export function SheetToolbar({
                 <option value="examName">Sortér efter navn</option>
                 <option value="startDate">Sortér efter startdato</option>
             </select>
+            <select
+                className="select select-bordered select-sm"
+                value={groupBy}
+                onChange={e => setGroupBy(e.target.value)}
+            >
+                <option value="">Ingen gruppering</option>
+                <option value="klasse">Gruppér efter klasse</option>
+                <option value="examType">Gruppér efter eksamenstype</option>
+                <option value="lokale">Gruppér efter lokale</option>
+            </select>
+            <button
+                className={`btn btn-sm ${showColumns ? 'btn-active' : 'btn-outline'}`}
+                onClick={() => setShowColumns(!showColumns)}
+            >
+                Kolonner
+            </button>
+            {showColumns && (
+                <div className="flex flex-wrap gap-2">
+                    {defaultColumnOrder.map(col => (
+                        <label key={col} className="flex items-center gap-1 text-xs cursor-pointer">
+                            <input
+                                type="checkbox"
+                                className="checkbox checkbox-xs"
+                                checked={!hiddenColumns.includes(col)}
+                                onChange={e => {
+                                    if (e.target.checked) {
+                                        setHiddenColumns(hiddenColumns.filter(c => c !== col));
+                                    } else {
+                                        setHiddenColumns([...hiddenColumns, col]);
+                                    }
+                                }}
+                            />
+                            {columnHeaders[col]}
+                        </label>
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

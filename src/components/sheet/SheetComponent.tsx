@@ -1,14 +1,16 @@
 import {format, parse} from "date-fns";
 import {formatStr} from "../../models/FormatStr.tsx";
+import {columnHeaders} from "../../models/SheetsAtom.tsx";
 import {AllAttendees} from "./AllAttendees.tsx";
 import {AllClasses} from "./AllClasses.tsx";
-import {useState} from "react";
+import {Fragment, useRef, useState} from "react";
 import {useSheet} from "./useSheet.ts";
 import {useParams} from "react-router";
 import type {Row} from "../../models/Row.tsx";
 import type {SheetParams} from "../../models/SheetParams.tsx";
 import {SheetToolbar} from "./SheetToolbar.tsx";
 import {ExamRow} from "./ExamRow.tsx";
+import {CalendarView} from "./CalendarView.tsx";
 
 const parseImportedDate = (dateStr: string): string => {
     const formats = [
@@ -46,14 +48,22 @@ const parseImportedDate = (dateStr: string): string => {
 
 export default function SheetComponent() {
     const params = useParams<SheetParams>();
-    const [rows, setRows, attendees, setAttendees, classes, setClasses] = useSheet(params.sheetId!);
-    const [order, setOrder] = useState<string>('examName');
+    const {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns} = useSheet(params.sheetId!);
+    const dragCol = useRef<string | null>(null);
+    const dragRow = useRef<string | null>(null);
+    const resizeCol = useRef<{col: string, startX: number, startW: number} | null>(null);
     const [showAttendees, setShowAttendees] = useState(false);
     const [showImport, setShowImport] = useState(false);
     const [importText, setImportText] = useState('');
     const [showImportAttendees, setShowImportAttendees] = useState(false);
     const [importAttendeesText, setImportAttendeesText] = useState('');
     const [showImportClasses, setShowImportClasses] = useState(false);
+    const [showBlockedDates, setShowBlockedDates] = useState(false);
+    const [showCalendar, setShowCalendar] = useState(false);
+    const [showColumns, setShowColumns] = useState(false);
+    const visibleColumns = columnOrder.filter(c => !hiddenColumns.includes(c));
+    const [newBlockedDate, setNewBlockedDate] = useState('');
+    const [newBlockedReason, setNewBlockedReason] = useState('');
 
     const orderedRows: Row[] = [...rows].sort((a: Row, b: Row): number => {
         if (order === 'examName') {
@@ -72,28 +82,22 @@ export default function SheetComponent() {
         setRows(duplicate);
     };
 
-    const moveRow = (uid: string, direction: 'up' | 'down') => {
-        const currentList = order ? orderedRows : rows;
-        const index = currentList.findIndex(r => r.uid === uid);
-
-        if (direction === 'up' && index > 0) {
-            const newList = [...currentList];
-            [newList[index - 1], newList[index]] = [newList[index], newList[index - 1]];
-            setRows(newList);
-            setOrder('');
-        } else if (direction === 'down' && index < currentList.length - 1) {
-            const newList = [...currentList];
-            [newList[index], newList[index + 1]] = [newList[index + 1], newList[index]];
-            setRows(newList);
-            setOrder('');
-        }
+    const handleRowDrop = (targetUid: string) => {
+        if (!dragRow.current || dragRow.current === targetUid) return;
+        const currentList = order ? [...orderedRows] : [...rows];
+        const fromIdx = currentList.findIndex(r => r.uid === dragRow.current);
+        const toIdx = currentList.findIndex(r => r.uid === targetUid);
+        const [moved] = currentList.splice(fromIdx, 1);
+        currentList.splice(toIdx, 0, moved);
+        setRows(currentList);
+        setOrder('');
+        dragRow.current = null;
     };
 
     const copyRowAsTable = async (row: Row) => {
         const dateInterval = `${row.startDate} - ${row.endDate}`;
 
         const tableData = [
-            ['Hvilket hold skal til eksamen:', row.hold || ''],
             ['Fag/eksamen:', row.examName || ''],
             ['Antal ects point:', row.ects?.toString() || ''],
             ['Dato for eksamen:', dateInterval],
@@ -132,7 +136,6 @@ export default function SheetComponent() {
                     startDate,
                     endDate,
                     wiseflowDeadline,
-                    hold,
                     klasse,
                     ectsStr,
                     examType,
@@ -152,7 +155,6 @@ export default function SheetComponent() {
                     startDate: parseImportedDate(startDate),
                     endDate: parseImportedDate(endDate),
                     wiseflowDeadline: wiseflowDeadline?.trim() || '',
-                    hold: hold?.trim() || '',
                     klasse: klasse?.trim() || '',
                     ects: ectsStr ? Number(ectsStr.trim()) : undefined,
                     examType: examType?.trim() || '',
@@ -190,7 +192,6 @@ export default function SheetComponent() {
             endDate: format(new Date(), formatStr),
             attendees: [],
             wiseflowDeadline: '',
-            hold: '',
             klasse: '',
             ects: undefined,
             examType: '',
@@ -202,6 +203,50 @@ export default function SheetComponent() {
             forplejning: '',
         }]);
     };
+
+    const colCount = visibleColumns.length + 2;
+
+    const handleResizeStart = (col: string, e: React.MouseEvent) => {
+        e.preventDefault();
+        const th = (e.target as HTMLElement).parentElement!;
+        resizeCol.current = {col, startX: e.clientX, startW: th.offsetWidth};
+        const onMove = (ev: MouseEvent) => {
+            if (!resizeCol.current) return;
+            const newW = Math.max(50, resizeCol.current.startW + ev.clientX - resizeCol.current.startX);
+            setColumnWidths({...columnWidths, [resizeCol.current.col]: newW});
+        };
+        const onUp = () => {
+            resizeCol.current = null;
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+        };
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    };
+
+    const renderExamRow = (row: Row) => (
+        <ExamRow
+            key={row.uid}
+            row={row}
+            rows={rows}
+            attendees={attendees}
+            classes={classes}
+            blockedDates={blockedDates}
+            columnOrder={visibleColumns}
+            columnWidths={columnWidths}
+            onRowChange={handleRowChange}
+            onDragStart={() => { dragRow.current = row.uid; }}
+            onDragOver={e => e.preventDefault()}
+            onDrop={() => handleRowDrop(row.uid)}
+            onCopy={() => copyRowAsTable(row)}
+            onDuplicate={() => setRows([...rows, {...row, uid: crypto.randomUUID()}])}
+            onDelete={() => {
+                if (confirm('Slet denne eksamen?')) {
+                    setRows(rows.filter(r => r.uid !== row.uid));
+                }
+            }}
+        />
+    );
 
     return (
         <div className="min-h-screen bg-base-200">
@@ -228,10 +273,21 @@ export default function SheetComponent() {
                         setShowAttendees={setShowAttendees}
                         showClasses={showImportClasses}
                         setShowClasses={setShowImportClasses}
+                        showBlockedDates={showBlockedDates}
+                        setShowBlockedDates={setShowBlockedDates}
+                        showCalendar={showCalendar}
+                        setShowCalendar={setShowCalendar}
+                        showColumns={showColumns}
+                        setShowColumns={setShowColumns}
                         attendeesCount={attendees.length}
                         classesCount={classes.length}
+                        blockedDatesCount={blockedDates.length}
                         order={order}
                         setOrder={setOrder}
+                        groupBy={groupBy}
+                        setGroupBy={setGroupBy}
+                        hiddenColumns={hiddenColumns}
+                        setHiddenColumns={setHiddenColumns}
                     />
 
                     {showImport && (
@@ -239,7 +295,7 @@ export default function SheetComponent() {
                             <h3 className="font-semibold mb-3">Importér eksamener fra regneark</h3>
                             <p className="text-sm text-base-content/70 mb-3">
                                 Kopier kolonner fra regneark og indsæt herunder. Kolonner: Eksamensnavn, Bedømmere,
-                                Starttid, Sluttid, Wiseflow afleveringsdato, Hold, Klasse, ECTS, Mdt/skr/projekt, Group submission, Ekstern
+                                Starttid, Sluttid, Wiseflow afleveringsdato, Klasse, ECTS, Mdt/skr/projekt, Group submission, Ekstern
                                 censur, Tilsyn, Materiale til upload, Lokale til eksamen, Bestilles forplejning (alle
                                 efter de første 4 er valgfrie)
                             </p>
@@ -322,36 +378,96 @@ export default function SheetComponent() {
                             <AllClasses sheet={params.sheetId!}/>
                         </div>
                     )}
+
+                    {showBlockedDates && (
+                        <div className="mt-4 p-4 bg-base-200 rounded-lg">
+                            <h3 className="font-semibold mb-3">Ikke tilladte dage</h3>
+                            <div className="flex gap-2 mb-3">
+                                <input
+                                    type="date"
+                                    className="input input-bordered input-sm"
+                                    value={newBlockedDate}
+                                    onChange={e => setNewBlockedDate(e.target.value)}
+                                />
+                                <input
+                                    type="text"
+                                    className="input input-bordered input-sm flex-1"
+                                    placeholder="Årsag"
+                                    value={newBlockedReason}
+                                    onChange={e => setNewBlockedReason(e.target.value)}
+                                />
+                                <button
+                                    className="btn btn-primary btn-sm"
+                                    disabled={!newBlockedDate || !newBlockedReason}
+                                    onClick={() => {
+                                        setBlockedDates([...blockedDates, { date: newBlockedDate, reason: newBlockedReason }]);
+                                        setNewBlockedDate('');
+                                        setNewBlockedReason('');
+                                    }}
+                                >
+                                    Tilføj
+                                </button>
+                            </div>
+                            {blockedDates.map((bd, i) => (
+                                <div key={i} className="flex items-center gap-2 mb-1">
+                                    <span>{bd.date} — {bd.reason}</span>
+                                    <button
+                                        className="btn btn-xs btn-error"
+                                        onClick={() => setBlockedDates(blockedDates.filter((_, j) => j !== i))}
+                                    >
+                                        Slet
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {showCalendar && <CalendarView rows={rows} blockedDates={blockedDates}/>}
                 </div>
 
                 <div className="bg-base-100 rounded-lg shadow-xl overflow-hidden">
                     <div className="overflow-x-auto">
-                        <table className="table table-pin-rows table-xs" style={{tableLayout: 'auto'}}>
+                        <table className="table table-pin-rows table-xs" style={{tableLayout: 'auto', width: 'max-content', minWidth: '100%'}}>
                             <thead>
                             <tr className="bg-base-300">
                                 <th style={{width: '60px'}}>Status</th>
                                 <th style={{width: '140px'}}>Handlinger</th>
-                                <th>Eksamensnavn</th>
-                                <th>Bedømmere</th>
-                                <th style={{width: '180px'}}>Start</th>
-                                <th style={{width: '180px'}}>Slut</th>
-                                <th>Wiseflow afleveringsdato</th>
-                                <th>Hold</th>
-                                <th>Klasse</th>
-                                <th style={{width: '80px'}}>ECTS</th>
-                                <th>Mdt/skr/projekt</th>
-                                <th style={{width: '100px'}}>Group submission</th>
-                                <th style={{width: '100px'}}>Ekstern censur</th>
-                                <th style={{width: '80px'}}>Tilsyn</th>
-                                <th>Materiale til upload</th>
-                                <th>Lokale til eksamen</th>
-                                <th>Bestilles forplejning</th>
+                                {visibleColumns.map(col => (
+                                    <th
+                                        key={col}
+                                        draggable
+                                        onDragStart={() => { dragCol.current = col; }}
+                                        onDragOver={e => e.preventDefault()}
+                                        onDrop={() => {
+                                            if (!dragCol.current || dragCol.current === col) return;
+                                            const from = columnOrder.indexOf(dragCol.current);
+                                            const to = columnOrder.indexOf(col);
+                                            const next = [...columnOrder];
+                                            next.splice(from, 1);
+                                            next.splice(to, 0, dragCol.current);
+                                            setColumnOrder(next);
+                                            dragCol.current = null;
+                                        }}
+                                        style={{
+                                            position: 'relative',
+                                            cursor: 'grab',
+                                            whiteSpace: 'nowrap',
+                                            ...(columnWidths[col] ? {width: columnWidths[col], minWidth: columnWidths[col]} : {}),
+                                        }}
+                                    >
+                                        {columnHeaders[col]}
+                                        <div
+                                            onMouseDown={e => handleResizeStart(col, e)}
+                                            style={{position: 'absolute', right: 0, top: 0, bottom: 0, width: 5, cursor: 'col-resize'}}
+                                        />
+                                    </th>
+                                ))}
                             </tr>
                             </thead>
                             <tbody>
                             {rows.length === 0 ? (
                                 <tr>
-                                    <td colSpan={17} className="text-center py-12">
+                                    <td colSpan={colCount} className="text-center py-12">
                                         <p className="text-base-content/50">Ingen eksamener endnu</p>
                                         <button
                                             className="btn btn-primary btn-sm mt-4"
@@ -361,25 +477,28 @@ export default function SheetComponent() {
                                         </button>
                                     </td>
                                 </tr>
+                            ) : groupBy ? (
+                                (() => {
+                                    const groups = orderedRows.reduce<Record<string, Row[]>>((acc, row) => {
+                                        const key = (row[groupBy as keyof Row] as string) || '(ingen)';
+                                        (acc[key] ||= []).push(row);
+                                        return acc;
+                                    }, {});
+                                    const elements: React.ReactNode[] = [];
+                                    for (const [group, groupRows] of Object.entries(groups)) {
+                                        elements.push(
+                                            <tr key={`group-${group}`} className="bg-base-300">
+                                                <td colSpan={colCount} className="font-bold py-2">
+                                                    {group} ({groupRows.length})
+                                                </td>
+                                            </tr>
+                                        );
+                                        for (const row of groupRows) elements.push(renderExamRow(row));
+                                    }
+                                    return elements;
+                                })()
                             ) : (
-                                orderedRows.map(row => (
-                                    <ExamRow
-                                        key={row.uid}
-                                        row={row}
-                                        rows={rows}
-                                        attendees={attendees}
-                                        classes={classes}
-                                        onRowChange={handleRowChange}
-                                        onMoveUp={() => moveRow(row.uid, 'up')}
-                                        onMoveDown={() => moveRow(row.uid, 'down')}
-                                        onCopy={() => copyRowAsTable(row)}
-                                        onDelete={() => {
-                                            if (confirm('Slet denne eksamen?')) {
-                                                setRows(rows.filter(r => r.uid !== row.uid));
-                                            }
-                                        }}
-                                    />
-                                ))
+                                orderedRows.map(row => renderExamRow(row))
                             )}
                             </tbody>
                         </table>

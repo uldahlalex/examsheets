@@ -3,7 +3,7 @@ import {formatStr} from "../../models/FormatStr.tsx";
 import type {Row} from "../../models/Row.tsx";
 
 
-export default function ValidationErrors(row: Row, rows: Row[], attendees: string[], classes: string[]) {
+export default function ValidationErrors(row: Row, rows: Row[], attendees: string[], classes: string[], blockedDates: { date: string; reason: string }[]) {
     const errors: { type: string; message: string }[] = [];
 
     const startDate = parse(row.startDate, formatStr, new Date());
@@ -39,13 +39,6 @@ export default function ValidationErrors(row: Row, rows: Row[], attendees: strin
         errors.push({
             type: 'attendee',
             message: `Ukendt: ${unknownAttendees.join(', ')}`
-        });
-    }
-
-    if (row.hold && !attendees.includes(row.hold)) {
-        errors.push({
-            type: 'hold',
-            message: `Hold "${row.hold}" findes ikke i bedømmere`
         });
     }
 
@@ -92,6 +85,18 @@ export default function ValidationErrors(row: Row, rows: Row[], attendees: strin
             type: 'lokaleConflict',
             message: `Lokale konflikt med: ${lokaleConflicts.map(c => c.examName || 'Unavngivet').join(', ')}`
         });
+    }
+
+    for (const bd of blockedDates) {
+        const blockedDay = new Date(bd.date);
+        const startDay = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+        const endDay = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+        if (blockedDay >= startDay && blockedDay <= endDay) {
+            errors.push({
+                type: 'blockedDate',
+                message: `Ikke tilladt dag: ${bd.date} (${bd.reason})`
+            });
+        }
     }
 
     if (errors.length === 0) {

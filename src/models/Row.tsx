@@ -5,7 +5,6 @@ export interface Row {
     startDate: string;
     endDate: string;
     wiseflowDeadline?: string;
-    hold?: string;
     klasse?: string;
     ects?: number;
     examType?: string;
