@@ -14,6 +14,8 @@ interface SheetToolbarProps {
     setShowCalendar: (show: boolean) => void;
     showColumns: boolean;
     setShowColumns: (show: boolean) => void;
+    showPersonView: boolean;
+    setShowPersonView: (show: boolean) => void;
     attendeesCount: number;
     classesCount: number;
     blockedDatesCount: number;
@@ -47,7 +49,9 @@ export function SheetToolbar({
     groupBy,
     setGroupBy,
     hiddenColumns,
-    setHiddenColumns
+    setHiddenColumns,
+    showPersonView,
+    setShowPersonView
 }: SheetToolbarProps) {
     return (
         <div className="flex flex-wrap gap-2">
@@ -106,6 +110,12 @@ export function SheetToolbar({
                 <option value="examType">Gruppér efter eksamenstype</option>
                 <option value="lokale">Gruppér efter lokale</option>
             </select>
+            <button
+                className={`btn btn-sm ${showPersonView ? 'btn-active' : 'btn-outline'}`}
+                onClick={() => setShowPersonView(!showPersonView)}
+            >
+                Per person
+            </button>
             <button
                 className={`btn btn-sm ${showColumns ? 'btn-active' : 'btn-outline'}`}
                 onClick={() => setShowColumns(!showColumns)}

@@ -1,4 +1,5 @@
-import {format, parse} from "date-fns";
+import {format, parse, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isSameMonth, isSameDay} from "date-fns";
+import {da} from "date-fns/locale";
 import {formatStr} from "../../models/FormatStr.tsx";
 import {columnHeaders} from "../../models/SheetsAtom.tsx";
 import {AllAttendees} from "./AllAttendees.tsx";
@@ -46,6 +47,71 @@ const parseImportedDate = (dateStr: string): string => {
     return format(new Date(), formatStr);
 };
 
+function PersonCalendar({exams, blockedDates}: {exams: Row[], blockedDates: {date: string; reason: string}[]}) {
+    const earliest = exams.reduce((min, r) => {
+        const d = parse(r.startDate, formatStr, new Date());
+        return d < min ? d : min;
+    }, new Date());
+    const [month, setMonth] = useState(() => startOfMonth(earliest));
+
+    const monthStart = startOfMonth(month);
+    const monthEnd = endOfMonth(month);
+    const calStart = startOfWeek(monthStart, {weekStartsOn: 1});
+    const calEnd = endOfWeek(monthEnd, {weekStartsOn: 1});
+    const days: Date[] = [];
+    let d = calStart;
+    while (d <= calEnd) { days.push(d); d = addDays(d, 1); }
+
+    const getExamsForDay = (day: Date) => {
+        const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+        return exams.filter(r => {
+            const s = parse(r.startDate, formatStr, new Date());
+            const e = parse(r.endDate, formatStr, new Date());
+            const sDay = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+            const eDay = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+            return dayStart >= sDay && dayStart <= eDay;
+        });
+    };
+
+    const getBlockedForDay = (day: Date) =>
+        blockedDates.filter(bd => {
+            const [y, m, dd] = bd.date.split('-').map(Number);
+            return day.getFullYear() === y && day.getMonth() === m - 1 && day.getDate() === dd;
+        });
+
+    return (
+        <div className="mt-2 border rounded p-1 bg-base-200" style={{width: 240}}>
+            <div className="flex items-center justify-between mb-1">
+                <button className="btn btn-xs btn-ghost" onClick={() => setMonth(subMonths(month, 1))}>&larr;</button>
+                <span className="text-xs font-bold">{format(month, 'MMM yyyy', {locale: da})}</span>
+                <button className="btn btn-xs btn-ghost" onClick={() => setMonth(addMonths(month, 1))}>&rarr;</button>
+            </div>
+            <div className="grid grid-cols-7 gap-px text-center">
+                {['M','T','O','T','F','L','S'].map((wd, i) => <div key={i} className="text-[9px] font-bold">{wd}</div>)}
+                {days.map(day => {
+                    const busy = getExamsForDay(day);
+                    const blocked = getBlockedForDay(day);
+                    const inMonth = isSameMonth(day, month);
+                    const isToday = isSameDay(day, new Date());
+                    const titles = [
+                        ...busy.map(r => r.examName || '(unavngivet)'),
+                        ...blocked.map(b => `Blokeret: ${b.reason}`)
+                    ];
+                    return (
+                        <div
+                            key={day.toISOString()}
+                            className={`text-[10px] leading-5 rounded ${!inMonth ? 'opacity-20' : ''} ${isToday ? 'ring-1 ring-primary' : ''} ${blocked.length > 0 ? 'bg-error/20 text-error font-bold' : busy.length > 0 ? 'bg-info/20 text-info font-bold' : ''}`}
+                            title={titles.length ? titles.join('\n') : undefined}
+                        >
+                            {day.getDate()}
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
 export default function SheetComponent() {
     const params = useParams<SheetParams>();
     const {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns} = useSheet(params.sheetId!);
@@ -61,6 +127,7 @@ export default function SheetComponent() {
     const [showBlockedDates, setShowBlockedDates] = useState(false);
     const [showCalendar, setShowCalendar] = useState(false);
     const [showColumns, setShowColumns] = useState(false);
+    const [showPersonView, setShowPersonView] = useState(false);
     const visibleColumns = columnOrder.filter(c => !hiddenColumns.includes(c));
     const [newBlockedDate, setNewBlockedDate] = useState('');
     const [newBlockedReason, setNewBlockedReason] = useState('');
@@ -279,6 +346,8 @@ export default function SheetComponent() {
                         setShowCalendar={setShowCalendar}
                         showColumns={showColumns}
                         setShowColumns={setShowColumns}
+                        showPersonView={showPersonView}
+                        setShowPersonView={setShowPersonView}
                         attendeesCount={attendees.length}
                         classesCount={classes.length}
                         blockedDatesCount={blockedDates.length}
@@ -423,6 +492,44 @@ export default function SheetComponent() {
                     )}
 
                     {showCalendar && <CalendarView rows={rows} blockedDates={blockedDates}/>}
+
+                    {showPersonView && (
+                        <div className="mt-4 p-4 bg-base-200 rounded-lg">
+                            <h3 className="font-semibold mb-3">Eksamener per person</h3>
+                            {attendees.length === 0 ? (
+                                <p className="text-sm text-base-content/50">Ingen bedømmere tilføjet endnu</p>
+                            ) : (
+                                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                                    {attendees.map(person => {
+                                        const personExams = rows
+                                            .filter(r => r.attendees.includes(person))
+                                            .sort((a, b) => a.startDate.localeCompare(b.startDate));
+                                        return (
+                                            <div key={person} className="bg-base-100 rounded p-3">
+                                                <h4 className="font-bold mb-2">{person} ({personExams.length})</h4>
+                                                {personExams.length === 0 ? (
+                                                    <p className="text-xs text-base-content/50">Ingen eksamener</p>
+                                                ) : (
+                                                    <>
+                                                        <ul className="text-xs space-y-1">
+                                                            {personExams.map(r => (
+                                                                <li key={r.uid}>
+                                                                    <span className="font-semibold">{r.examName || '(unavngivet)'}</span>
+                                                                    {' — '}{r.startDate} → {r.endDate}
+                                                                    {r.klasse && <span className="text-base-content/50"> [{r.klasse}]</span>}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                        <PersonCalendar exams={personExams} blockedDates={[]}/>
+                                                    </>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 <div className="bg-base-100 rounded-lg shadow-xl overflow-hidden">

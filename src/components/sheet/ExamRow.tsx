@@ -1,6 +1,8 @@
+import {useState} from "react";
 import type {Row} from "../../models/Row.tsx";
-import {format, parse} from "date-fns";
+import {format, parse, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, addMonths, subMonths, isSameMonth, isSameDay} from "date-fns";
 import {formatStr} from "../../models/FormatStr.tsx";
+import {da} from "date-fns/locale";
 import ValidationErrors from "./ValidationErrors.tsx";
 
 const toDatetimeLocal = (dateStr: string): string => {
@@ -38,6 +40,71 @@ interface ExamRowProps {
     onDelete: () => void;
 }
 
+function MiniAvailability({row, rows, blockedDates}: {row: Row, rows: Row[], blockedDates: {date: string; reason: string}[]}) {
+    const startDate = parse(row.startDate, formatStr, new Date());
+    const [month, setMonth] = useState(() => isNaN(startDate.getTime()) ? new Date() : startOfMonth(startDate));
+
+    const monthStart = startOfMonth(month);
+    const monthEnd = endOfMonth(month);
+    const calStart = startOfWeek(monthStart, {weekStartsOn: 1});
+    const calEnd = endOfWeek(monthEnd, {weekStartsOn: 1});
+    const days: Date[] = [];
+    let d = calStart;
+    while (d <= calEnd) { days.push(d); d = addDays(d, 1); }
+
+    const otherExams = rows.filter(r => r.uid !== row.uid && r.attendees.some(a => row.attendees.includes(a)));
+
+    const getBusyForDay = (day: Date) => {
+        const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+        return otherExams.filter(r => {
+            const s = parse(r.startDate, formatStr, new Date());
+            const e = parse(r.endDate, formatStr, new Date());
+            const sDay = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+            const eDay = new Date(e.getFullYear(), e.getMonth(), e.getDate());
+            return dayStart >= sDay && dayStart <= eDay;
+        });
+    };
+
+    const getBlockedForDay = (day: Date) =>
+        blockedDates.filter(bd => {
+            const [y, m, dd] = bd.date.split('-').map(Number);
+            return day.getFullYear() === y && day.getMonth() === m - 1 && day.getDate() === dd;
+        });
+
+    return (
+        <div className="mt-1 border rounded p-1 bg-base-100" style={{width: 260}}>
+            <div className="flex items-center justify-between mb-1">
+                <button className="btn btn-xs btn-ghost" onClick={() => setMonth(subMonths(month, 1))}>&larr;</button>
+                <span className="text-xs font-bold">{format(month, 'MMM yyyy', {locale: da})}</span>
+                <button className="btn btn-xs btn-ghost" onClick={() => setMonth(addMonths(month, 1))}>&rarr;</button>
+            </div>
+            <div className="grid grid-cols-7 gap-px text-center">
+                {['M','T','O','T','F','L','S'].map((wd, i) => <div key={i} className="text-[9px] font-bold">{wd}</div>)}
+                {days.map(day => {
+                    const busy = getBusyForDay(day);
+                    const blocked = getBlockedForDay(day);
+                    const inMonth = isSameMonth(day, month);
+                    const isToday = isSameDay(day, new Date());
+                    const hasBusy = busy.length > 0 || blocked.length > 0;
+                    const titles = [
+                        ...busy.map(r => `${r.examName || 'Unavngivet'} (${r.attendees.filter(a => row.attendees.includes(a)).join(', ')})`),
+                        ...blocked.map(b => `Blokeret: ${b.reason}`)
+                    ];
+                    return (
+                        <div
+                            key={day.toISOString()}
+                            className={`text-[10px] leading-5 rounded ${!inMonth ? 'opacity-20' : ''} ${isToday ? 'ring-1 ring-primary' : ''} ${hasBusy ? 'bg-error/20 text-error font-bold' : ''}`}
+                            title={titles.length ? titles.join('\n') : undefined}
+                        >
+                            {day.getDate()}
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
 export function ExamRow({
     row,
     rows,
@@ -54,6 +121,8 @@ export function ExamRow({
     onDuplicate,
     onDelete
 }: ExamRowProps) {
+    const [showAvail, setShowAvail] = useState(false);
+
     const renderCell = (col: string) => {
         switch (col) {
             case 'examName':
@@ -61,7 +130,15 @@ export function ExamRow({
             case 'attendees':
                 return <input type="text" className="input input-bordered input-sm w-full" value={row.attendees.join(', ')} onChange={e => onRowChange(row.uid, 'attendees', e.target.value.split(',').map(s => s.trim()))} placeholder="Adskil med komma"/>;
             case 'startDate':
-                return <input type="datetime-local" className="input input-bordered input-sm w-full" value={toDatetimeLocal(row.startDate)} onChange={e => onRowChange(row.uid, 'startDate', fromDatetimeLocal(e.target.value))}/>;
+                return (
+                    <div>
+                        <div className="flex gap-1">
+                            <input type="datetime-local" className="input input-bordered input-sm flex-1" value={toDatetimeLocal(row.startDate)} onChange={e => onRowChange(row.uid, 'startDate', fromDatetimeLocal(e.target.value))}/>
+                            <button className={`btn btn-xs ${showAvail ? 'btn-active' : 'btn-ghost'}`} onClick={() => setShowAvail(!showAvail)} title="Vis tilgængelighed">?</button>
+                        </div>
+                        {showAvail && <MiniAvailability row={row} rows={rows} blockedDates={blockedDates}/>}
+                    </div>
+                );
             case 'endDate':
                 return <input type="datetime-local" className="input input-bordered input-sm w-full" value={toDatetimeLocal(row.endDate)} onChange={e => onRowChange(row.uid, 'endDate', fromDatetimeLocal(e.target.value))}/>;
             case 'wiseflowDeadline':
