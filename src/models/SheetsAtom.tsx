@@ -2,6 +2,7 @@ import {atomWithStorage} from "jotai/utils";
 import {format} from "date-fns";
 import {formatStr} from "./FormatStr.tsx";
 import type {Row} from "./Row.tsx";
+import type {ClassSchedule} from "./Schedule.tsx";
 
 
 export interface Sheet {
@@ -15,6 +16,8 @@ export interface Sheet {
     columnOrder?: string[]
     columnWidths?: Record<string, number>
     hiddenColumns?: string[]
+    rooms: string[]
+    schedules: ClassSchedule[]
 }
 
 export const defaultColumnOrder = [
@@ -66,7 +69,9 @@ export const SheetsAtom = atomWithStorage<Sheet[]>('sheet', [
         classes: [],
         blockedDates: [],
         order: 'examName',
-        groupBy: ''
+        groupBy: '',
+        rooms: [],
+        schedules: []
     }, {
         name: "dmusommer26",
         rows: [],
@@ -74,7 +79,9 @@ export const SheetsAtom = atomWithStorage<Sheet[]>('sheet', [
         classes: [],
         blockedDates: [],
         order: 'examName',
-        groupBy: ''
+        groupBy: '',
+        rooms: [],
+        schedules: []
     }
 
 

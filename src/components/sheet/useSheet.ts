@@ -1,6 +1,7 @@
 import {useAtom} from "jotai";
 import {SheetsAtom, defaultColumnOrder} from "../../models/SheetsAtom.tsx";
 import type {Row} from "../../models/Row.tsx";
+import type {ClassSchedule, Lesson, TimeSlot, Weekday} from "../../models/Schedule.tsx";
 
 
 export function useSheet(sheet: string) {
@@ -15,6 +16,8 @@ export function useSheet(sheet: string) {
     const columnOrder = sheets.find(s => s.name == sheet)?.columnOrder || defaultColumnOrder;
     const columnWidths = sheets.find(s => s.name == sheet)?.columnWidths || {};
     const hiddenColumns = sheets.find(s => s.name == sheet)?.hiddenColumns || [];
+    const rooms = sheets.find(s => s.name == sheet)?.rooms || [];
+    const schedules = sheets.find(s => s.name == sheet)?.schedules || [];
 
     const setAttendees = (attendees: string[]) => {
         const duplicate = [...sheets]
@@ -79,5 +82,37 @@ export function useSheet(sheet: string) {
         currentSheet.rows = rows;
         setSheets(duplicate)
     }
-    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns};
+
+    const setRooms = (rooms: string[]) => {
+        const duplicate = [...sheets]
+        const currentSheet = duplicate.find(s => s.name == sheet)!;
+        currentSheet.rooms = rooms;
+        setSheets(duplicate)
+    }
+
+    const setSchedules = (schedules: ClassSchedule[]) => {
+        const duplicate = [...sheets]
+        const currentSheet = duplicate.find(s => s.name == sheet)!;
+        currentSheet.schedules = schedules;
+        setSheets(duplicate)
+    }
+
+    const setLesson = (klasse: string, day: Weekday, time: TimeSlot, lesson: Lesson | undefined) => {
+        const duplicate = schedules.map(s => ({...s, cells: {...s.cells}}));
+        let classSchedule = duplicate.find(s => s.klasse === klasse);
+        if (!classSchedule) {
+            classSchedule = {klasse, cells: {}};
+            duplicate.push(classSchedule);
+        }
+        const dayCells = {...classSchedule.cells[time]};
+        if (lesson) {
+            dayCells[day] = lesson;
+        } else {
+            delete dayCells[day];
+        }
+        classSchedule.cells = {...classSchedule.cells, [time]: dayCells};
+        setSchedules(duplicate);
+    }
+
+    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, rooms, setRooms, schedules, setSchedules, setLesson};
 }

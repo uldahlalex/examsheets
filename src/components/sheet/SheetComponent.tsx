@@ -6,7 +6,7 @@ import {AllAttendees} from "./AllAttendees.tsx";
 import {AllClasses} from "./AllClasses.tsx";
 import {Fragment, useRef, useState} from "react";
 import {useSheet} from "./useSheet.ts";
-import {useParams} from "react-router";
+import {Link, useParams} from "react-router";
 import type {Row} from "../../models/Row.tsx";
 import type {SheetParams} from "../../models/SheetParams.tsx";
 import {SheetToolbar} from "./SheetToolbar.tsx";
@@ -323,12 +323,17 @@ export default function SheetComponent() {
                         <h1 className="text-2xl font-bold">{params.sheetId}</h1>
                         <p className="text-sm text-base-content/70">{rows.length} eksamen{rows.length !== 1 ? 'er' : ''}</p>
                     </div>
-                    <button
-                        className="btn btn-ghost btn-sm"
-                        onClick={() => window.history.back()}
-                    >
-                        ← Tilbage
-                    </button>
+                    <div className="flex gap-2">
+                        <Link className="btn btn-ghost btn-sm" to={`/${params.sheetId}/skema`}>
+                            → Skemaplanlægning
+                        </Link>
+                        <button
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => window.history.back()}
+                        >
+                            ← Tilbage
+                        </button>
+                    </div>
                 </div>
 
                 <div className="bg-base-100 rounded-lg shadow-xl p-4 mb-4">

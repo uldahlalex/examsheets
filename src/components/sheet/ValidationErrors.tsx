@@ -87,10 +87,11 @@ export default function ValidationErrors(row: Row, rows: Row[], attendees: strin
         });
     }
 
+    const startDay = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    const endDay = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
     for (const bd of blockedDates) {
-        const blockedDay = new Date(bd.date);
-        const startDay = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-        const endDay = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+        const [y, m, d] = bd.date.split('-').map(Number);
+        const blockedDay = new Date(y, m - 1, d);
         if (blockedDay >= startDay && blockedDay <= endDay) {
             errors.push({
                 type: 'blockedDate',

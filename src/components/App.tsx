@@ -2,6 +2,7 @@ import {useAtom} from "jotai";
 import {createBrowserRouter, RouterProvider, useNavigate} from "react-router";
 import {useState} from "react";
 import SheetComponent from "./sheet/SheetComponent.tsx";
+import ScheduleComponent from "./schedule/ScheduleComponent.tsx";
 import {type Sheet, SheetsAtom} from "../models/SheetsAtom.tsx";
 
 export default function App() {
@@ -14,6 +15,10 @@ export default function App() {
             {
                 path: '/:sheetId',
                 element: <SheetComponent/>
+            },
+            {
+                path: '/:sheetId/skema',
+                element: <ScheduleComponent/>
             }
         ])}/>
     </div>;
@@ -47,6 +52,12 @@ export function Home() {
                                         onClick={() => navigate('/' + sheet.name)}
                                     >
                                         Åbn
+                                    </button>
+                                    <button
+                                        className="btn btn-outline btn-sm"
+                                        onClick={() => navigate('/' + sheet.name + '/skema')}
+                                    >
+                                        Skema
                                     </button>
                                     <div className="dropdown dropdown-end">
                                         <label tabIndex={0} className="btn btn-ghost btn-sm">⋮</label>
@@ -97,7 +108,9 @@ export function Home() {
                                             classes: [],
                                             blockedDates: [],
                                             order: 'examName',
-                                            groupBy: ''
+                                            groupBy: '',
+                                            rooms: [],
+                                            schedules: []
                                         }]);
                                         setNewSheetName('');
                                     }
@@ -115,7 +128,9 @@ export function Home() {
                                             classes: [],
                                             blockedDates: [],
                                             order: 'examName',
-                                            groupBy: ''
+                                            groupBy: '',
+                                            rooms: [],
+                                            schedules: []
                                         }]);
                                         setNewSheetName('');
                                     }

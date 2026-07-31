@@ -19,15 +19,16 @@ function Attendee(prop: AttendeeProps) {
     );
 }
 
-export function AllAttendees(props: { sheet: string }) {
+export function AllAttendees(props: { sheet: string, label?: string }) {
     const {attendees, setAttendees} = useSheet(props.sheet);
+    const label = props.label || 'bedømmer';
 
     return (
         <div className="space-y-3">
             <div className="space-y-2">
                 {attendees.length === 0 ? (
                     <p className="text-sm text-base-content/50 text-center py-4">
-                        Ingen bedømmere tilføjet endnu
+                        Ingen {label}e tilføjet endnu
                     </p>
                 ) : (
                     attendees.map(attendee => (
@@ -50,7 +51,7 @@ export function AllAttendees(props: { sheet: string }) {
             <div>
                 <input
                     type="text"
-                    placeholder="Tilføj bedømmer (tryk Enter)"
+                    placeholder={`Tilføj ${label} (tryk Enter)`}
                     className="input input-bordered input-sm w-full"
                     onKeyDown={e => {
                         if (e.key === 'Enter' && e.currentTarget.value.trim() !== '') {
