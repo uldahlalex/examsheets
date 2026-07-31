@@ -1,6 +1,4 @@
-import {atomWithStorage} from "jotai/utils";
-import {format} from "date-fns";
-import {formatStr} from "./FormatStr.tsx";
+import {atom} from "jotai";
 import type {Row} from "./Row.tsx";
 import type {ClassSchedule} from "./Schedule.tsx";
 
@@ -43,46 +41,4 @@ export const columnHeaders: Record<string, string> = {
     forplejning: 'Bestilles forplejning',
 };
 
-export const SheetsAtom = atomWithStorage<Sheet[]>('sheet', [
-    {
-        rows: [
-            {
-                attendees: ['jle', 'aup'],
-                endDate: format(new Date(), formatStr),
-                examName: 'important exam',
-                startDate: format(new Date(), formatStr),
-                uid: crypto.randomUUID(),
-                wiseflowDeadline: '',
-                klasse: '',
-                ects: undefined,
-                examType: '',
-                groupSubmission: false,
-                eksternCensur: false,
-                tilsyn: false,
-                materialeUpload: '',
-                lokale: '',
-                forplejning: '',
-            }
-        ],
-        name: "dmuvinter26",
-        assessors: [],
-        classes: [],
-        blockedDates: [],
-        order: 'examName',
-        groupBy: '',
-        rooms: [],
-        schedules: []
-    }, {
-        name: "dmusommer26",
-        rows: [],
-        assessors: [],
-        classes: [],
-        blockedDates: [],
-        order: 'examName',
-        groupBy: '',
-        rooms: [],
-        schedules: []
-    }
-
-
-])
+export const SheetsAtom = atom<Sheet[]>([]);

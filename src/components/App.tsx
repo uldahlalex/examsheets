@@ -1,26 +1,61 @@
 import {useAtom} from "jotai";
 import {createBrowserRouter, RouterProvider, useNavigate} from "react-router";
-import {useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import SheetComponent from "./sheet/SheetComponent.tsx";
 import ScheduleComponent from "./schedule/ScheduleComponent.tsx";
 import {type Sheet, SheetsAtom} from "../models/SheetsAtom.tsx";
 
+const router = createBrowserRouter([
+    {
+        path: '/',
+        element: <Home/>
+    },
+    {
+        path: '/:sheetId',
+        element: <SheetComponent/>
+    },
+    {
+        path: '/:sheetId/skema',
+        element: <ScheduleComponent/>
+    }
+]);
+
 export default function App() {
+    const [sheets, setSheets] = useAtom(SheetsAtom);
+    const [loaded, setLoaded] = useState(false);
+    const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        fetch('/api/sheets')
+            .then(res => res.json())
+            .then((data: Sheet[]) => {
+                setSheets(data);
+                setLoaded(true);
+            });
+    }, []);
+
+    useEffect(() => {
+        if (!loaded) return;
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = setTimeout(() => {
+            fetch('/api/sheets', {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(sheets),
+            });
+        }, 500);
+    }, [sheets, loaded]);
+
+    if (!loaded) {
+        return (
+            <div className="min-h-screen bg-base-200 flex items-center justify-center">
+                <span className="loading loading-spinner loading-lg"/>
+            </div>
+        );
+    }
+
     return <div>
-        <RouterProvider router={createBrowserRouter([
-            {
-                path: '/',
-                element: <Home/>
-            },
-            {
-                path: '/:sheetId',
-                element: <SheetComponent/>
-            },
-            {
-                path: '/:sheetId/skema',
-                element: <ScheduleComponent/>
-            }
-        ])}/>
+        <RouterProvider router={router}/>
     </div>;
 }
 
