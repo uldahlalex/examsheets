@@ -24,3 +24,7 @@ export interface ClassSchedule {
     klasse: string;
     cells: Partial<Record<TimeSlot, Partial<Record<Weekday, Lesson>>>>;
 }
+
+export function splitTeachers(teacher: string): string[] {
+    return teacher.split(',').map(t => t.trim()).filter(Boolean);
+}

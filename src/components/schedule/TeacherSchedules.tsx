@@ -1,4 +1,4 @@
-import {breakSlot, timeSlots, weekdayLabels, weekdays} from "../../models/Schedule.tsx";
+import {breakSlot, splitTeachers, timeSlots, weekdayLabels, weekdays} from "../../models/Schedule.tsx";
 import type {ClassSchedule, TimeSlot, Weekday} from "../../models/Schedule.tsx";
 
 interface TeacherEntry {
@@ -11,7 +11,7 @@ function entriesFor(schedules: ClassSchedule[], teacher: string, time: TimeSlot,
     const entries: TeacherEntry[] = [];
     for (const s of schedules) {
         const lesson = s.cells[time]?.[day];
-        if (lesson && lesson.teacher === teacher) {
+        if (lesson && splitTeachers(lesson.teacher).includes(teacher)) {
             entries.push({klasse: s.klasse, subject: lesson.subject, room: lesson.room});
         }
     }

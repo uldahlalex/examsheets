@@ -114,5 +114,11 @@ export function useSheet(sheet: string) {
         setSchedules(duplicate);
     }
 
-    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, rooms, setRooms, schedules, setSchedules, setLesson};
+    const setKlasseCells = (klasse: string, cells: ClassSchedule['cells']) => {
+        const duplicate = schedules.filter(s => s.klasse !== klasse);
+        duplicate.push({klasse, cells});
+        setSchedules(duplicate);
+    }
+
+    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, rooms, setRooms, schedules, setSchedules, setLesson, setKlasseCells};
 }

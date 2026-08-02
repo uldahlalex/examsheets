@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {breakSlot, timeSlots, weekdayLabels, weekdays} from "../../models/Schedule.tsx";
 import type {ClassSchedule, Lesson, TimeSlot, Weekday} from "../../models/Schedule.tsx";
-import {getConflicts, type ConflictInfo} from "./scheduleConflicts.ts";
+import {getConflicts, getUnknownTeachers, type ConflictInfo} from "./scheduleConflicts.ts";
 
 function CellContent({lesson}: { lesson: Lesson | undefined }) {
     if (!lesson) return <div className="h-6"/>;
@@ -13,9 +13,10 @@ function CellContent({lesson}: { lesson: Lesson | undefined }) {
     );
 }
 
-function ScheduleCell({lesson, conflict, onSave}: {
+function ScheduleCell({lesson, conflict, unknownTeachers, onSave}: {
     lesson: Lesson | undefined;
     conflict: ConflictInfo;
+    unknownTeachers: string[];
     onSave: (lesson: Lesson | undefined) => void;
 }) {
     const [editing, setEditing] = useState(false);
@@ -83,7 +84,8 @@ function ScheduleCell({lesson, conflict, onSave}: {
     }
 
     const hasConflict = conflict.teacherConflicts.length > 0 || conflict.roomConflicts.length > 0;
-    if (!hasConflict) {
+    const hasUnknownTeacher = unknownTeachers.length > 0;
+    if (!hasConflict && !hasUnknownTeacher) {
         return (
             <td className="p-1 align-top cursor-pointer hover:bg-base-200" onClick={startEdit}>
                 <CellContent lesson={lesson}/>
@@ -91,14 +93,15 @@ function ScheduleCell({lesson, conflict, onSave}: {
         );
     }
 
-    const conflictTip = [
+    const tip = [
         ...conflict.teacherConflicts.map(k => `Underviser optaget: ${k}`),
         ...conflict.roomConflicts.map(k => `Lokale optaget: ${k}`),
+        ...unknownTeachers.map(t => `Ukendt underviser: ${t}`),
     ].join('\n');
 
     return (
-        <td className="p-1 align-top cursor-pointer bg-error/20" onClick={startEdit}>
-            <div className="tooltip tooltip-right w-full" data-tip={conflictTip}>
+        <td className={`p-1 align-top cursor-pointer ${hasConflict ? 'bg-error/20' : 'bg-warning/20'}`} onClick={startEdit}>
+            <div className="tooltip tooltip-right w-full" data-tip={tip}>
                 <CellContent lesson={lesson}/>
             </div>
         </td>
@@ -148,11 +151,13 @@ export function ClassScheduleGrid({klasse, schedule, schedules, teachers, rooms,
                                 const conflict = lesson
                                     ? getConflicts(schedules, klasse, day, time, lesson)
                                     : {teacherConflicts: [], roomConflicts: []};
+                                const unknownTeachers = lesson ? getUnknownTeachers(lesson.teacher, teachers) : [];
                                 return (
                                     <ScheduleCell
                                         key={day}
                                         lesson={lesson}
                                         conflict={conflict}
+                                        unknownTeachers={unknownTeachers}
                                         onSave={l => onSetLesson(day, time, l)}
                                     />
                                 );

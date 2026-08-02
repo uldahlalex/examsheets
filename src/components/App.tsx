@@ -5,6 +5,23 @@ import SheetComponent from "./sheet/SheetComponent.tsx";
 import ScheduleComponent from "./schedule/ScheduleComponent.tsx";
 import {type Sheet, SheetsAtom} from "../models/SheetsAtom.tsx";
 
+function saveSheets(sheets: Sheet[]) {
+    fetch('/api/sheets', {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${localStorage.getItem('writeToken') || ''}`,
+        },
+        body: JSON.stringify(sheets),
+    }).then(res => {
+        if (res.status !== 401) return;
+        const token = window.prompt('Skriveadgang: indtast adgangskode');
+        if (!token) return;
+        localStorage.setItem('writeToken', token);
+        saveSheets(sheets);
+    });
+}
+
 const router = createBrowserRouter([
     {
         path: '/',
@@ -24,11 +41,13 @@ export default function App() {
     const [sheets, setSheets] = useAtom(SheetsAtom);
     const [loaded, setLoaded] = useState(false);
     const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const lastSaved = useRef<string | null>(null);
 
     useEffect(() => {
         fetch('/api/sheets')
             .then(res => res.json())
             .then((data: Sheet[]) => {
+                lastSaved.current = JSON.stringify(data);
                 setSheets(data);
                 setLoaded(true);
             });
@@ -36,13 +55,12 @@ export default function App() {
 
     useEffect(() => {
         if (!loaded) return;
+        const serialized = JSON.stringify(sheets);
+        if (serialized === lastSaved.current) return;
         if (saveTimer.current) clearTimeout(saveTimer.current);
         saveTimer.current = setTimeout(() => {
-            fetch('/api/sheets', {
-                method: 'PUT',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(sheets),
-            });
+            lastSaved.current = serialized;
+            saveSheets(sheets);
         }, 500);
     }, [sheets, loaded]);
 
@@ -68,8 +86,8 @@ export function Home() {
         <div className="min-h-screen bg-base-200">
             <div className="container mx-auto p-8">
                 <div className="mb-8">
-                    <h1 className="text-4xl font-bold mb-2">Eksamens-planlægger</h1>
-                    <p className="text-base-content/70">Vælg en eksamens-sæson eller opret en ny</p>
+                    <h1 className="text-4xl font-bold mb-2">Koordineringsredskabet over dem alle</h1>
+                    <p className="text-base-content/70">Vælg sæson</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
@@ -78,15 +96,18 @@ export function Home() {
                             <div className="card-body">
                                 <h2 className="card-title text-xl">{sheet.name}</h2>
                                 <p className="text-sm text-base-content/60">
-                                    {sheet.rows.length} eksamen{sheet.rows.length !== 1 ? 'er' : ''}
-                                    {sheet.assessors.length > 0 && ` · ${sheet.assessors.length} bedømmere`}
+                                    {(sheet.rows || []).length} eksamen{(sheet.rows || []).length !== 1 ? 'er' : ''}
+                                    {(sheet.assessors || []).length > 0 && ` · ${(sheet.assessors || []).length} bedømmere`}
+                                </p>
+                                <p className="text-sm text-base-content/60">
+                                    {(sheet.schedules || []).length} skema{(sheet.schedules || []).length !== 1 ? 'er' : ''}
                                 </p>
                                 <div className="card-actions justify-end mt-4">
                                     <button
                                         className="btn btn-primary btn-sm"
                                         onClick={() => navigate('/' + sheet.name)}
                                     >
-                                        Åbn
+                                        Eksamensplan
                                     </button>
                                     <button
                                         className="btn btn-outline btn-sm"
@@ -98,6 +119,19 @@ export function Home() {
                                         <label tabIndex={0} className="btn btn-ghost btn-sm">⋮</label>
                                         <ul tabIndex={0}
                                             className="dropdown-content menu p-2 shadow-lg bg-base-100 rounded-box w-52 z-10">
+                                            <li>
+                                                <button onClick={() => {
+                                                    const newName = window.prompt('Nyt navn til sæsonen', sheet.name)?.trim();
+                                                    if (!newName || newName === sheet.name) return;
+                                                    if (sheets.some(s => s.name === newName)) {
+                                                        alert(`En sæson med navnet "${newName}" findes allerede`);
+                                                        return;
+                                                    }
+                                                    setSheets(sheets.map(s => s.name === sheet.name ? {...s, name: newName} : s));
+                                                }}>
+                                                    Omdøb
+                                                </button>
+                                            </li>
                                             <li>
                                                 <button onClick={() => {
                                                     const d1: Sheet = {...sheet, name: sheet.name + '-kopi'}

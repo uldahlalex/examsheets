@@ -7,18 +7,27 @@ import {AllClasses} from "../sheet/AllClasses.tsx";
 import {AllRooms} from "./AllRooms.tsx";
 import {ClassScheduleGrid} from "./ClassScheduleGrid.tsx";
 import {TeacherSchedules} from "./TeacherSchedules.tsx";
+import {parseScheduleImport} from "./scheduleImport.ts";
 
 export default function ScheduleComponent() {
     const params = useParams<SheetParams>();
-    const {classes, attendees, rooms, schedules, setLesson} = useSheet(params.sheetId!);
+    const {classes, attendees, rooms, schedules, setLesson, setKlasseCells} = useSheet(params.sheetId!);
     const [showAttendees, setShowAttendees] = useState(false);
     const [showClasses, setShowClasses] = useState(false);
     const [showRooms, setShowRooms] = useState(false);
     const [showTeacherView, setShowTeacherView] = useState(false);
+    const [showImport, setShowImport] = useState(false);
+    const [importText, setImportText] = useState('');
     const [activeKlasse, setActiveKlasse] = useState('');
 
     const currentKlasse = activeKlasse && classes.includes(activeKlasse) ? activeKlasse : classes[0] || '';
     const currentSchedule = schedules.find(s => s.klasse === currentKlasse);
+
+    const handleImport = () => {
+        setKlasseCells(currentKlasse, parseScheduleImport(importText, attendees));
+        setImportText('');
+        setShowImport(false);
+    };
 
     return (
         <div className="min-h-screen bg-base-200">
@@ -55,7 +64,48 @@ export default function ScheduleComponent() {
                         >
                             Individuelle skemaer
                         </button>
+                        <button
+                            className="btn btn-sm btn-outline"
+                            onClick={() => setShowImport(!showImport)}
+                            disabled={!currentKlasse}
+                        >
+                            Importér fra regneark
+                        </button>
                     </div>
+
+                    {showImport && (
+                        <div className="mt-4 p-4 bg-base-200 rounded-lg">
+                            <h3 className="font-semibold mb-3">Importér skema fra regneark til {currentKlasse}</h3>
+                            <p className="text-sm text-base-content/70 mb-3">
+                                Kopier hele ugeskemaet (tidspunkt + Mandag-Fredag) fra regneark og indsæt herunder.
+                                Erstatter hele ugen for {currentKlasse}.
+                            </p>
+                            <textarea
+                                className="textarea textarea-bordered w-full h-32 font-mono text-xs"
+                                placeholder="Indsæt data fra regneark her..."
+                                value={importText}
+                                onChange={e => setImportText(e.target.value)}
+                            />
+                            <div className="flex gap-2 mt-3">
+                                <button
+                                    className="btn btn-primary btn-sm"
+                                    onClick={handleImport}
+                                    disabled={!importText.trim()}
+                                >
+                                    Importér
+                                </button>
+                                <button
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => {
+                                        setImportText('');
+                                        setShowImport(false);
+                                    }}
+                                >
+                                    Annuller
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {showAttendees && (
                         <div className="mt-4 p-4 bg-base-200 rounded-lg">

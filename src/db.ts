@@ -1,18 +1,17 @@
-import {Database} from "bun:sqlite";
-import {mkdirSync} from "node:fs";
-import {dirname} from "node:path";
+import {MongoClient} from "mongodb";
 import type {Sheet} from "./models/SheetsAtom.tsx";
 
-const dbPath = process.env.DB_PATH || "./data/sheets.db";
-mkdirSync(dirname(dbPath), {recursive: true});
-const db = new Database(dbPath, {create: true});
-db.run("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)");
+const uri = process.env.MONGODB_URI;
+if (!uri) throw new Error("MONGODB_URI is not set");
 
-export function getSheets(): Sheet[] {
-    const row = db.query("SELECT data FROM state WHERE id = 1").get() as { data: string } | null;
-    return row ? JSON.parse(row.data) : [];
+const client = new MongoClient(uri);
+const collection = client.db("examsheets").collection<{ _id: string; data: Sheet[] }>("sheets");
+
+export async function getSheets(): Promise<Sheet[]> {
+    const doc = await collection.findOne({_id: "main"});
+    return doc?.data ?? [];
 }
 
-export function setSheets(sheets: Sheet[]): void {
-    db.run("INSERT INTO state (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data", [JSON.stringify(sheets)]);
+export async function setSheets(sheets: Sheet[]): Promise<void> {
+    await collection.replaceOne({_id: "main"}, {data: sheets}, {upsert: true});
 }
