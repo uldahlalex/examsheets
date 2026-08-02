@@ -31,16 +31,15 @@ export function AllAttendees(props: { sheet: string, label?: string }) {
                         Ingen {label}e tilføjet endnu
                     </p>
                 ) : (
-                    attendees.map(attendee => (
+                    attendees.map((attendee, index) => (
                         <Attendee
-                            key={attendee}
+                            key={index}
                             onDelete={() => {
-                                setAttendees(attendees.filter(a => a !== attendee));
+                                setAttendees(attendees.filter((_, i) => i !== index));
                             }}
                             attendee={attendee}
                             setAttendee={(newAttendee) => {
                                 const duplicate = [...attendees];
-                                const index = duplicate.findIndex(a => a === attendee);
                                 duplicate[index] = newAttendee;
                                 setAttendees(duplicate);
                             }}

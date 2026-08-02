@@ -1,7 +1,15 @@
-import {useState} from "react";
-import {breakSlot, timeSlots, weekdayLabels, weekdays} from "../../models/Schedule.tsx";
+import {useRef, useState} from "react";
+import {breakSlot, splitTeachers, timeSlots, weekdayLabels, weekdays} from "../../models/Schedule.tsx";
 import type {ClassSchedule, Lesson, TimeSlot, Weekday} from "../../models/Schedule.tsx";
 import {getConflicts, getUnknownTeachers, type ConflictInfo} from "./scheduleConflicts.ts";
+import type {CellDiff} from "./scheduleDiff.ts";
+import {parseLesson} from "./scheduleImport.ts";
+
+function formatLesson(lesson: Lesson): string {
+    return `${lesson.teacher} ${lesson.subject}`.trim();
+}
+
+const diffColors = {added: 'bg-success/20', removed: 'bg-error/20', changed: 'bg-info/20'};
 
 function CellContent({lesson}: { lesson: Lesson | undefined }) {
     if (!lesson) return <div className="h-6"/>;
@@ -13,31 +21,34 @@ function CellContent({lesson}: { lesson: Lesson | undefined }) {
     );
 }
 
-function ScheduleCell({lesson, conflict, unknownTeachers, onSave}: {
+function ScheduleCell({lesson, conflict, unknownTeachers, diff, teachers, onSave, onDragStartCell, onDropCell}: {
     lesson: Lesson | undefined;
     conflict: ConflictInfo;
     unknownTeachers: string[];
+    diff: CellDiff | undefined;
+    teachers: string[];
     onSave: (lesson: Lesson | undefined) => void;
+    onDragStartCell: () => void;
+    onDropCell: () => void;
 }) {
     const [editing, setEditing] = useState(false);
-    const [teacher, setTeacher] = useState(lesson?.teacher || '');
-    const [subject, setSubject] = useState(lesson?.subject || '');
-    const [room, setRoom] = useState(lesson?.room || '');
+    const [text, setText] = useState('');
+    const [isDragging, setIsDragging] = useState(false);
+    const [isDragOver, setIsDragOver] = useState(false);
 
     const startEdit = () => {
-        setTeacher(lesson?.teacher || '');
-        setSubject(lesson?.subject || '');
-        setRoom(lesson?.room || '');
+        setText(lesson ? `${splitTeachers(lesson.teacher).join(' ')} ${lesson.subject}`.trim() : '');
         setEditing(true);
     };
 
     const commit = () => {
         setEditing(false);
-        if (!teacher.trim() && !subject.trim()) {
+        const parsed = parseLesson(text, teachers);
+        if (!parsed.teacher && !parsed.subject) {
             onSave(undefined);
             return;
         }
-        onSave({teacher: teacher.trim(), subject: subject.trim(), room: room.trim()});
+        onSave({...parsed, room: lesson?.room || ''});
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -48,36 +59,46 @@ function ScheduleCell({lesson, conflict, unknownTeachers, onSave}: {
     if (editing) {
         return (
             <td className="p-1 align-top" style={{minWidth: 110}}>
-                <div
-                    className="flex flex-col gap-0.5"
-                    onBlur={e => {
-                        if (!e.currentTarget.contains(e.relatedTarget as Node)) commit();
-                    }}
-                >
-                    <input
-                        autoFocus
-                        list="teacher-options"
-                        className="input input-bordered input-xs w-full"
-                        placeholder="Underviser"
-                        value={teacher}
-                        onChange={e => setTeacher(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                    />
-                    <input
-                        className="input input-bordered input-xs w-full"
-                        placeholder="Fag"
-                        value={subject}
-                        onChange={e => setSubject(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                    />
-                    <input
-                        list="room-options"
-                        className="input input-bordered input-xs w-full"
-                        placeholder="Lokale"
-                        value={room}
-                        onChange={e => setRoom(e.target.value)}
-                        onKeyDown={handleKeyDown}
-                    />
+                <input
+                    autoFocus
+                    className="input input-bordered input-xs w-full"
+                    placeholder="fx jle sco"
+                    value={text}
+                    onChange={e => setText(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    onBlur={commit}
+                />
+            </td>
+        );
+    }
+
+    const dragProps = {
+        draggable: !!lesson,
+        onDragStart: () => {
+            setIsDragging(true);
+            onDragStartCell();
+        },
+        onDragEnd: () => setIsDragging(false),
+        onDragOver: (e: React.DragEvent) => e.preventDefault(),
+        onDragEnter: () => setIsDragOver(true),
+        onDragLeave: () => setIsDragOver(false),
+        onDrop: () => {
+            setIsDragOver(false);
+            onDropCell();
+        },
+    };
+    const dragClasses = `${isDragging ? 'opacity-40' : ''} ${isDragOver ? 'ring-2 ring-primary ring-inset' : ''}`;
+
+    if (diff) {
+        const displayLesson = diff.type === 'removed' ? diff.before : lesson;
+        const diffTip = diff.type === 'added' ? 'Tilføjet siden sammenligning'
+            : diff.type === 'removed' ? `Fjernet siden sammenligning: ${formatLesson(diff.before!)}`
+            : `Ændret siden sammenligning: ${formatLesson(diff.before!)} → ${formatLesson(diff.after!)}`;
+
+        return (
+            <td className={`p-1 align-top cursor-pointer ${diffColors[diff.type]} ${dragClasses}`} onClick={startEdit} {...dragProps}>
+                <div className="tooltip tooltip-right w-full" data-tip={diffTip}>
+                    <CellContent lesson={displayLesson}/>
                 </div>
             </td>
         );
@@ -87,7 +108,7 @@ function ScheduleCell({lesson, conflict, unknownTeachers, onSave}: {
     const hasUnknownTeacher = unknownTeachers.length > 0;
     if (!hasConflict && !hasUnknownTeacher) {
         return (
-            <td className="p-1 align-top cursor-pointer hover:bg-base-200" onClick={startEdit}>
+            <td className={`p-1 align-top cursor-pointer hover:bg-base-200 ${dragClasses}`} onClick={startEdit} {...dragProps}>
                 <CellContent lesson={lesson}/>
             </td>
         );
@@ -100,7 +121,7 @@ function ScheduleCell({lesson, conflict, unknownTeachers, onSave}: {
     ].join('\n');
 
     return (
-        <td className={`p-1 align-top cursor-pointer ${hasConflict ? 'bg-error/20' : 'bg-warning/20'}`} onClick={startEdit}>
+        <td className={`p-1 align-top cursor-pointer ${hasConflict ? 'bg-error/20' : 'bg-warning/20'} ${dragClasses}`} onClick={startEdit} {...dragProps}>
             <div className="tooltip tooltip-right w-full" data-tip={tip}>
                 <CellContent lesson={lesson}/>
             </div>
@@ -108,22 +129,29 @@ function ScheduleCell({lesson, conflict, unknownTeachers, onSave}: {
     );
 }
 
-export function ClassScheduleGrid({klasse, schedule, schedules, teachers, rooms, onSetLesson}: {
+export function ClassScheduleGrid({klasse, schedule, schedules, teachers, cellDiffs, onSetLesson, onMoveLesson}: {
     klasse: string;
     schedule: ClassSchedule | undefined;
     schedules: ClassSchedule[];
     teachers: string[];
-    rooms: string[];
+    cellDiffs?: Map<string, CellDiff>;
     onSetLesson: (day: Weekday, time: TimeSlot, lesson: Lesson | undefined) => void;
+    onMoveLesson: (from: { day: Weekday, time: TimeSlot }, to: { day: Weekday, time: TimeSlot }) => void;
 }) {
+    const dragSource = useRef<{ time: TimeSlot; day: Weekday } | null>(null);
+
+    const handleDrop = (time: TimeSlot, day: Weekday) => {
+        const source = dragSource.current;
+        dragSource.current = null;
+        if (!source) return;
+        if (source.time === time && source.day === day) return;
+        const targetLesson = schedule?.cells[time]?.[day];
+        if (targetLesson && !window.confirm('Overskriv indhold i denne celle?')) return;
+        onMoveLesson(source, {day, time});
+    };
+
     return (
         <div className="overflow-x-auto">
-            <datalist id="teacher-options">
-                {teachers.map(t => <option key={t} value={t}/>)}
-            </datalist>
-            <datalist id="room-options">
-                {rooms.map(r => <option key={r} value={r}/>)}
-            </datalist>
             <table className="table table-xs border border-base-300">
                 <thead>
                 <tr className="bg-base-300">
@@ -152,13 +180,20 @@ export function ClassScheduleGrid({klasse, schedule, schedules, teachers, rooms,
                                     ? getConflicts(schedules, klasse, day, time, lesson)
                                     : {teacherConflicts: [], roomConflicts: []};
                                 const unknownTeachers = lesson ? getUnknownTeachers(lesson.teacher, teachers) : [];
+                                const diff = cellDiffs?.get(`${time}|${day}`);
                                 return (
                                     <ScheduleCell
                                         key={day}
                                         lesson={lesson}
                                         conflict={conflict}
                                         unknownTeachers={unknownTeachers}
+                                        diff={diff}
+                                        teachers={teachers}
                                         onSave={l => onSetLesson(day, time, l)}
+                                        onDragStartCell={() => {
+                                            dragSource.current = {time, day};
+                                        }}
+                                        onDropCell={() => handleDrop(time, day)}
                                     />
                                 );
                             })}

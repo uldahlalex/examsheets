@@ -120,5 +120,21 @@ export function useSheet(sheet: string) {
         setSchedules(duplicate);
     }
 
-    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, rooms, setRooms, schedules, setSchedules, setLesson, setKlasseCells};
+    const moveLesson = (klasse: string, from: { day: Weekday, time: TimeSlot }, to: { day: Weekday, time: TimeSlot }) => {
+        const duplicate = schedules.map(s => ({...s, cells: {...s.cells}}));
+        const classSchedule = duplicate.find(s => s.klasse === klasse);
+        const lesson = classSchedule?.cells[from.time]?.[from.day];
+        if (!classSchedule || !lesson) return;
+
+        const newCells = {...classSchedule.cells};
+        const fromDayCells = {...newCells[from.time]};
+        delete fromDayCells[from.day];
+        newCells[from.time] = fromDayCells;
+        newCells[to.time] = {...newCells[to.time], [to.day]: lesson};
+
+        classSchedule.cells = newCells;
+        setSchedules(duplicate);
+    }
+
+    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, rooms, setRooms, schedules, setSchedules, setLesson, setKlasseCells, moveLesson};
 }

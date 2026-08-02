@@ -11,6 +11,7 @@ import type {Row} from "../../models/Row.tsx";
 import type {SheetParams} from "../../models/SheetParams.tsx";
 import {SheetToolbar} from "./SheetToolbar.tsx";
 import {ExamRow} from "./ExamRow.tsx";
+import {exportExamPlanToPdf} from "./examExport.ts";
 import {CalendarView} from "./CalendarView.tsx";
 
 const parseImportedDate = (dateStr: string): string => {
@@ -362,6 +363,7 @@ export default function SheetComponent() {
                         setGroupBy={setGroupBy}
                         hiddenColumns={hiddenColumns}
                         setHiddenColumns={setHiddenColumns}
+                        onExportPdf={() => exportExamPlanToPdf(params.sheetId!, rows, attendees)}
                     />
 
                     {showImport && (

@@ -30,16 +30,15 @@ export function AllClasses(props: { sheet: string }) {
                         Ingen klasser tilføjet endnu
                     </p>
                 ) : (
-                    classes.map(klasse => (
+                    classes.map((klasse, index) => (
                         <ClassItem
-                            key={klasse}
+                            key={index}
                             onDelete={() => {
-                                setClasses(classes.filter(c => c !== klasse));
+                                setClasses(classes.filter((_, i) => i !== index));
                             }}
                             attendee={klasse}
                             setAttendee={(newClass) => {
                                 const duplicate = [...classes];
-                                const index = duplicate.findIndex(c => c === klasse);
                                 duplicate[index] = newClass;
                                 setClasses(duplicate);
                             }}

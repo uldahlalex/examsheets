@@ -1,6 +1,8 @@
-import {useState} from "react";
+import {useMemo, useState} from "react";
+import {useAtom} from "jotai";
 import {Link, useParams} from "react-router";
 import type {SheetParams} from "../../models/SheetParams.tsx";
+import {SheetsAtom} from "../../models/SheetsAtom.tsx";
 import {useSheet} from "../sheet/useSheet.ts";
 import {AllAttendees} from "../sheet/AllAttendees.tsx";
 import {AllClasses} from "../sheet/AllClasses.tsx";
@@ -8,10 +10,13 @@ import {AllRooms} from "./AllRooms.tsx";
 import {ClassScheduleGrid} from "./ClassScheduleGrid.tsx";
 import {TeacherSchedules} from "./TeacherSchedules.tsx";
 import {parseScheduleImport} from "./scheduleImport.ts";
+import {diffSeasons, type CellDiff} from "./scheduleDiff.ts";
+import {exportScheduleToPdf} from "./scheduleExport.ts";
 
 export default function ScheduleComponent() {
     const params = useParams<SheetParams>();
-    const {classes, attendees, rooms, schedules, setLesson, setKlasseCells} = useSheet(params.sheetId!);
+    const {classes, attendees, rooms, schedules, setLesson, setKlasseCells, moveLesson} = useSheet(params.sheetId!);
+    const [allSheets] = useAtom(SheetsAtom);
     const [showAttendees, setShowAttendees] = useState(false);
     const [showClasses, setShowClasses] = useState(false);
     const [showRooms, setShowRooms] = useState(false);
@@ -19,6 +24,8 @@ export default function ScheduleComponent() {
     const [showImport, setShowImport] = useState(false);
     const [importText, setImportText] = useState('');
     const [activeKlasse, setActiveKlasse] = useState('');
+    const [showCompare, setShowCompare] = useState(false);
+    const [compareWith, setCompareWith] = useState('');
 
     const currentKlasse = activeKlasse && classes.includes(activeKlasse) ? activeKlasse : classes[0] || '';
     const currentSchedule = schedules.find(s => s.klasse === currentKlasse);
@@ -28,6 +35,18 @@ export default function ScheduleComponent() {
         setImportText('');
         setShowImport(false);
     };
+
+    const diff = useMemo(() => {
+        const baseline = allSheets.find(s => s.name === compareWith);
+        const current = allSheets.find(s => s.name === params.sheetId);
+        return baseline && current ? diffSeasons(baseline, current) : null;
+    }, [compareWith, allSheets, params.sheetId]);
+
+    const cellDiffs = useMemo(() => {
+        const map = new Map<string, CellDiff>();
+        diff?.cellChanges.filter(d => d.klasse === currentKlasse).forEach(d => map.set(`${d.time}|${d.day}`, d));
+        return map;
+    }, [diff, currentKlasse]);
 
     return (
         <div className="min-h-screen bg-base-200">
@@ -71,7 +90,75 @@ export default function ScheduleComponent() {
                         >
                             Importér fra regneark
                         </button>
+                        <button
+                            className={`btn btn-sm ${showCompare ? 'btn-active' : 'btn-outline'}`}
+                            onClick={() => setShowCompare(!showCompare)}
+                            disabled={allSheets.length < 2}
+                        >
+                            Sammenlign sæsoner
+                        </button>
+                        <button
+                            className="btn btn-sm btn-outline"
+                            onClick={() => exportScheduleToPdf(params.sheetId!, classes, attendees, schedules)}
+                            disabled={classes.length === 0}
+                        >
+                            Eksportér PDF
+                        </button>
                     </div>
+
+                    {showCompare && (
+                        <div className="mt-4 p-4 bg-base-200 rounded-lg">
+                            <h3 className="font-semibold mb-3">Sammenlign med</h3>
+                            <div className="flex items-center gap-2 mb-3">
+                                <select
+                                    className="select select-bordered select-sm"
+                                    value={compareWith}
+                                    onChange={e => setCompareWith(e.target.value)}
+                                >
+                                    <option value="">Vælg sæson…</option>
+                                    {allSheets.filter(s => s.name !== params.sheetId).map(s => (
+                                        <option key={s.name} value={s.name}>{s.name}</option>
+                                    ))}
+                                </select>
+                                {compareWith && (
+                                    <button className="btn btn-ghost btn-sm" onClick={() => setCompareWith('')}>
+                                        Ryd sammenligning
+                                    </button>
+                                )}
+                            </div>
+                            {diff && (
+                                <div className="text-sm space-y-1">
+                                    {(diff.classes.added.length > 0 || diff.classes.removed.length > 0) && (
+                                        <p>
+                                            Hold:
+                                            {diff.classes.added.length > 0 && <span className="text-success"> + {diff.classes.added.join(', ')}</span>}
+                                            {diff.classes.removed.length > 0 && <span className="text-error"> − {diff.classes.removed.join(', ')}</span>}
+                                        </p>
+                                    )}
+                                    {(diff.teachers.added.length > 0 || diff.teachers.removed.length > 0) && (
+                                        <p>
+                                            Undervisere:
+                                            {diff.teachers.added.length > 0 && <span className="text-success"> + {diff.teachers.added.join(', ')}</span>}
+                                            {diff.teachers.removed.length > 0 && <span className="text-error"> − {diff.teachers.removed.join(', ')}</span>}
+                                        </p>
+                                    )}
+                                    {(diff.rooms.added.length > 0 || diff.rooms.removed.length > 0) && (
+                                        <p>
+                                            Lokaler:
+                                            {diff.rooms.added.length > 0 && <span className="text-success"> + {diff.rooms.added.join(', ')}</span>}
+                                            {diff.rooms.removed.length > 0 && <span className="text-error"> − {diff.rooms.removed.join(', ')}</span>}
+                                        </p>
+                                    )}
+                                    {diff.classes.added.length === 0 && diff.classes.removed.length === 0 &&
+                                        diff.teachers.added.length === 0 && diff.teachers.removed.length === 0 &&
+                                        diff.rooms.added.length === 0 && diff.rooms.removed.length === 0 &&
+                                        diff.cellChanges.length === 0 && (
+                                            <p className="text-base-content/50">Ingen ændringer fundet</p>
+                                        )}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {showImport && (
                         <div className="mt-4 p-4 bg-base-200 rounded-lg">
@@ -156,8 +243,9 @@ export default function ScheduleComponent() {
                                 schedule={currentSchedule}
                                 schedules={schedules}
                                 teachers={attendees}
-                                rooms={rooms}
+                                cellDiffs={cellDiffs}
                                 onSetLesson={(day, time, lesson) => setLesson(currentKlasse, day, time, lesson)}
+                                onMoveLesson={(from, to) => moveLesson(currentKlasse, from, to)}
                             />
                         </>
                     )}

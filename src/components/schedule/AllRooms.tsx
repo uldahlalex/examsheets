@@ -30,16 +30,15 @@ export function AllRooms(props: { sheet: string }) {
                         Ingen lokaler tilføjet endnu
                     </p>
                 ) : (
-                    rooms.map(room => (
+                    rooms.map((room, index) => (
                         <RoomItem
-                            key={room}
+                            key={index}
                             onDelete={() => {
-                                setRooms(rooms.filter(r => r !== room));
+                                setRooms(rooms.filter((_, i) => i !== index));
                             }}
                             attendee={room}
                             setAttendee={(newRoom) => {
                                 const duplicate = [...rooms];
-                                const index = duplicate.findIndex(r => r === room);
                                 duplicate[index] = newRoom;
                                 setRooms(duplicate);
                             }}

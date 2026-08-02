@@ -1,7 +1,7 @@
 import {timeSlots, weekdays} from "../../models/Schedule.tsx";
 import type {ClassSchedule, Lesson, TimeSlot} from "../../models/Schedule.tsx";
 
-function parseLesson(text: string, knownTeachers: string[]): Lesson {
+export function parseLesson(text: string, knownTeachers: string[]): Lesson {
     const tokens = text.trim().split(/\s+/);
     if (tokens.length >= 3 && knownTeachers.includes(tokens[0]) && knownTeachers.includes(tokens[1])) {
         return {teacher: `${tokens[0]},${tokens[1]}`, subject: tokens.slice(2).join(' '), room: ''};

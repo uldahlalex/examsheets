@@ -25,6 +25,7 @@ interface SheetToolbarProps {
     setGroupBy: (groupBy: string) => void;
     hiddenColumns: string[];
     setHiddenColumns: (cols: string[]) => void;
+    onExportPdf: () => void;
 }
 
 export function SheetToolbar({
@@ -51,7 +52,8 @@ export function SheetToolbar({
     hiddenColumns,
     setHiddenColumns,
     showPersonView,
-    setShowPersonView
+    setShowPersonView,
+    onExportPdf
 }: SheetToolbarProps) {
     return (
         <div className="flex flex-wrap gap-2">
@@ -121,6 +123,9 @@ export function SheetToolbar({
                 onClick={() => setShowColumns(!showColumns)}
             >
                 Kolonner
+            </button>
+            <button className="btn btn-sm btn-outline" onClick={onExportPdf}>
+                Eksportér PDF
             </button>
             {showColumns && (
                 <div className="flex flex-wrap gap-2">
