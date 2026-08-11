@@ -37,7 +37,7 @@ function ScheduleCell({lesson, conflict, unknownTeachers, diff, teachers, onSave
     const [isDragOver, setIsDragOver] = useState(false);
 
     const startEdit = () => {
-        setText(lesson ? `${splitTeachers(lesson.teacher).join(' ')} ${lesson.subject}`.trim() : '');
+        setText(lesson ? `${splitTeachers(lesson.teacher).join(' ')} ${lesson.subject} ${lesson.room}`.trim() : '');
         setEditing(true);
     };
 
@@ -48,7 +48,7 @@ function ScheduleCell({lesson, conflict, unknownTeachers, diff, teachers, onSave
             onSave(undefined);
             return;
         }
-        onSave({...parsed, room: lesson?.room || ''});
+        onSave(parsed);
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -62,7 +62,7 @@ function ScheduleCell({lesson, conflict, unknownTeachers, diff, teachers, onSave
                 <input
                     autoFocus
                     className="input input-bordered input-xs w-full"
-                    placeholder="fx jle sco"
+                    placeholder="fx jle sco a11"
                     value={text}
                     onChange={e => setText(e.target.value)}
                     onKeyDown={handleKeyDown}

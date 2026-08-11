@@ -3,12 +3,21 @@ import type {ClassSchedule, Lesson, TimeSlot} from "../../models/Schedule.tsx";
 
 export function parseLesson(text: string, knownTeachers: string[]): Lesson {
     const tokens = text.trim().split(/\s+/);
+
     if (tokens.length >= 3 && knownTeachers.includes(tokens[0]) && knownTeachers.includes(tokens[1])) {
-        return {teacher: `${tokens[0]},${tokens[1]}`, subject: tokens.slice(2).join(' '), room: ''};
+        const rest = tokens.slice(2);
+        const room = rest.length >= 2 ? rest[rest.length - 1] : '';
+        const subject = room ? rest.slice(0, -1).join(' ') : rest.join(' ');
+        return {teacher: `${tokens[0]},${tokens[1]}`, subject, room};
     }
+
     if (tokens.length >= 2 && knownTeachers.includes(tokens[0])) {
-        return {teacher: tokens[0], subject: tokens.slice(1).join(' '), room: ''};
+        const rest = tokens.slice(1);
+        const room = rest.length >= 2 ? rest[rest.length - 1] : '';
+        const subject = room ? rest.slice(0, -1).join(' ') : rest.join(' ');
+        return {teacher: tokens[0], subject, room};
     }
+
     return {teacher: '', subject: text.trim(), room: ''};
 }
 
