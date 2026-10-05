@@ -22,6 +22,15 @@ function saveSheets(sheets: Sheet[]) {
     });
 }
 
+function fetchSheets(): Promise<Sheet[]> {
+    return fetch('/api/sheets')
+        .then(res => {
+            if (!res.ok) throw new Error(`GET /api/sheets failed: ${res.status}`);
+            return res.json();
+        })
+        .catch(() => new Promise(resolve => setTimeout(resolve, 1000)).then(fetchSheets));
+}
+
 const router = createBrowserRouter([
     {
         path: '/',
@@ -44,9 +53,8 @@ export default function App() {
     const lastSaved = useRef<string | null>(null);
 
     useEffect(() => {
-        fetch('/api/sheets')
-            .then(res => res.json())
-            .then((data: Sheet[]) => {
+        fetchSheets()
+            .then(data => {
                 lastSaved.current = JSON.stringify(data);
                 setSheets(data);
                 setLoaded(true);

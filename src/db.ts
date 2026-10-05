@@ -4,7 +4,11 @@ import type {Sheet} from "./models/SheetsAtom.tsx";
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI is not set");
 
-const client = new MongoClient(uri);
+const client = new MongoClient(uri, {
+    maxIdleTimeMS: 60_000,
+    socketTimeoutMS: 10_000,
+    serverSelectionTimeoutMS: 5_000,
+});
 const collection = client.db("examsheets").collection<{ _id: string; data: Sheet[] }>("sheets");
 
 export async function getSheets(): Promise<Sheet[]> {
