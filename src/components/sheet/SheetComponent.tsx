@@ -115,7 +115,7 @@ function PersonCalendar({exams, blockedDates}: {exams: Row[], blockedDates: {dat
 
 export default function SheetComponent() {
     const params = useParams<SheetParams>();
-    const {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns} = useSheet(params.sheetId!);
+    const {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, notes, setNotes} = useSheet(params.sheetId!);
     const dragCol = useRef<string | null>(null);
     const dragRow = useRef<string | null>(null);
     const resizeCol = useRef<{col: string, startX: number, startW: number} | null>(null);
@@ -335,6 +335,16 @@ export default function SheetComponent() {
                             ← Tilbage
                         </button>
                     </div>
+                </div>
+
+                <div className="bg-base-100 rounded-lg shadow-xl p-4 mb-4">
+                    <h3 className="font-semibold mb-2">Noter</h3>
+                    <textarea
+                        className="textarea textarea-bordered w-full h-24"
+                        placeholder="Egne noter til planlægningen af denne sæson..."
+                        value={notes}
+                        onChange={e => setNotes(e.target.value)}
+                    />
                 </div>
 
                 <div className="bg-base-100 rounded-lg shadow-xl p-4 mb-4">

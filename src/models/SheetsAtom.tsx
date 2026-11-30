@@ -16,6 +16,8 @@ export interface Sheet {
     hiddenColumns?: string[]
     rooms: string[]
     schedules: ClassSchedule[]
+    notes?: string
+    scheduleNotes?: string
 }
 
 export const defaultColumnOrder = [

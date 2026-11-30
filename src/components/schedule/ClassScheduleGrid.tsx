@@ -106,7 +106,8 @@ function ScheduleCell({lesson, conflict, unknownTeachers, diff, teachers, onSave
 
     const hasConflict = conflict.teacherConflicts.length > 0 || conflict.roomConflicts.length > 0;
     const hasUnknownTeacher = unknownTeachers.length > 0;
-    if (!hasConflict && !hasUnknownTeacher) {
+    const missingTeacher = !!lesson && splitTeachers(lesson.teacher).length === 0;
+    if (!hasConflict && !hasUnknownTeacher && !missingTeacher) {
         return (
             <td className={`p-1 align-top cursor-pointer hover:bg-base-200 ${dragClasses}`} onClick={startEdit} {...dragProps}>
                 <CellContent lesson={lesson}/>
@@ -118,6 +119,7 @@ function ScheduleCell({lesson, conflict, unknownTeachers, diff, teachers, onSave
         ...conflict.teacherConflicts.map(k => `Underviser optaget: ${k}`),
         ...conflict.roomConflicts.map(k => `Lokale optaget: ${k}`),
         ...unknownTeachers.map(t => `Ukendt underviser: ${t}`),
+        ...(missingTeacher ? ['Ingen underviser'] : []),
     ].join('\n');
 
     return (

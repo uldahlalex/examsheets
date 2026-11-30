@@ -1,5 +1,5 @@
 import {timeSlots, weekdays} from "../../models/Schedule.tsx";
-import type {ClassSchedule, Lesson, TimeSlot} from "../../models/Schedule.tsx";
+import type {ClassSchedule, Lesson, TimeSlot, Weekday} from "../../models/Schedule.tsx";
 
 export function parseLesson(text: string, knownTeachers: string[]): Lesson {
     const tokens = text.trim().split(/\s+/);
@@ -34,4 +34,25 @@ export function parseScheduleImport(text: string, knownTeachers: string[]): Clas
         }
     }
     return cells;
+}
+
+// Celler gemt uden underviser (fordi underviseren var ukendt dengang) fortolkes igen med den nuværende underviserliste.
+// Returnerer null hvis intet ændrede sig.
+export function reparseMissingTeachers(schedules: ClassSchedule[], knownTeachers: string[]): ClassSchedule[] | null {
+    let changed = false;
+    const result = schedules.map(schedule => {
+        const cells: ClassSchedule['cells'] = {};
+        for (const [time, days] of Object.entries(schedule.cells) as [TimeSlot, Partial<Record<Weekday, Lesson>>][]) {
+            cells[time] = {...days};
+            for (const [day, lesson] of Object.entries(days) as [Weekday, Lesson][]) {
+                if (lesson.teacher.trim()) continue;
+                const parsed = parseLesson(lesson.subject, knownTeachers);
+                if (!parsed.teacher) continue;
+                cells[time]![day] = {...parsed, room: parsed.room || lesson.room};
+                changed = true;
+            }
+        }
+        return {...schedule, cells};
+    });
+    return changed ? result : null;
 }

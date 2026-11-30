@@ -18,6 +18,8 @@ export function useSheet(sheet: string) {
     const hiddenColumns = sheets.find(s => s.name == sheet)?.hiddenColumns || [];
     const rooms = sheets.find(s => s.name == sheet)?.rooms || [];
     const schedules = sheets.find(s => s.name == sheet)?.schedules || [];
+    const notes = sheets.find(s => s.name == sheet)?.notes || '';
+    const scheduleNotes = sheets.find(s => s.name == sheet)?.scheduleNotes || '';
 
     const setAttendees = (attendees: string[]) => {
         const duplicate = [...sheets]
@@ -90,6 +92,20 @@ export function useSheet(sheet: string) {
         setSheets(duplicate)
     }
 
+    const setNotes = (notes: string) => {
+        const duplicate = [...sheets]
+        const currentSheet = duplicate.find(s => s.name == sheet)!;
+        currentSheet.notes = notes;
+        setSheets(duplicate)
+    }
+
+    const setScheduleNotes = (notes: string) => {
+        const duplicate = [...sheets]
+        const currentSheet = duplicate.find(s => s.name == sheet)!;
+        currentSheet.scheduleNotes = notes;
+        setSheets(duplicate)
+    }
+
     const setSchedules = (schedules: ClassSchedule[]) => {
         const duplicate = [...sheets]
         const currentSheet = duplicate.find(s => s.name == sheet)!;
@@ -136,5 +152,5 @@ export function useSheet(sheet: string) {
         setSchedules(duplicate);
     }
 
-    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, rooms, setRooms, schedules, setSchedules, setLesson, setKlasseCells, moveLesson};
+    return {rows, setRows, attendees, setAttendees, classes, setClasses, blockedDates, setBlockedDates, order, setOrder, groupBy, setGroupBy, columnOrder, setColumnOrder, columnWidths, setColumnWidths, hiddenColumns, setHiddenColumns, rooms, setRooms, notes, setNotes, scheduleNotes, setScheduleNotes, schedules, setSchedules, setLesson, setKlasseCells, moveLesson};
 }
